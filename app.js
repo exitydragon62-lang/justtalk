@@ -530,11 +530,65 @@ $('#dDel').onclick=async e=>{
   });
 };
 
-/* ---------- contatos e conversas ---------- */
+/* ---------- busca de perfil e contatos ---------- */
+async function findProfile(query){
+  const q=query.trim().replace(/^@/,'');
+  if(!q)return{ok:false,msg:'Digite um nome, apelido ou ID.'};
+  const db=loadDb(),nq=norm(q);
+  const localPool=[];
+  db.a.forEach(a=>localPool.push({k:key(a.nick),nick:a.nick,name:a.name,c:a.c|0,id:a.id,src:'local'}));
+  Object.values(peers).forEach(p=>{
+    if(!localPool.some(x=>x.k===p.k))localPool.push({...p,src:'seen'});
+  });
+
+  if(/^\d{1,6}$/.test(q)){
+    const id=q.padStart(6,'0');
+    const hit=localPool.find(x=>x.id===id);
+    return hit?{ok:true,profile:hit}:{ok:false,msg:'Nenhum perfil com ID '+id+' encontrado neste aparelho.'};
+  }
+
+  let matches=localPool.filter(x=>norm(x.nick)===nq||norm(x.name)===nq);
+  if(!matches.length&&nq.length>1){
+    matches=localPool.filter(x=>norm(x.nick).includes(nq)||norm(x.name).includes(nq));
+  }
+  if(matches.length>1){
+    return{ok:false,msg:'Vários perfis encontrados. Digite o apelido exato.'};
+  }
+  if(matches.length===1){
+    return{ok:true,profile:matches[0]};
+  }
+
+  if(!nickOk(q)){
+    return{ok:false,msg:'Perfil "'+q+'" não encontrado.'};
+  }
+
+  const nickTopic=kNick(q),nameTopic=kName(q);
+  const found=await mqOnce([nickTopic,nameTopic],[],2200);
+  if(found){
+    const rawReg=found[nickTopic]||found[nameTopic];
+    if(rawReg){
+      try{
+        const parsed=JSON.parse(rawReg);
+        if(parsed&&parsed.o){
+          return{ok:true,profile:{k:key(q),nick:q,name:q,c:0,uid:parsed.o,src:'mqtt'}};
+        }
+      }catch(e){}
+    }
+    return{ok:false,msg:'Perfil "@'+q+'" não encontrado.'};
+  }
+
+  return{ok:false,msg:'Não foi possível confirmar "@'+q+'" online agora. Tente com internet ou fale na sala/rádio primeiro.'};
+}
+
 const saveCts=()=>acc&&ls.s('rc_c_'+acc.id,cts);
 const saveHist=()=>acc&&ls.s('rc_h_'+acc.id,hist);
 const ctOf=k=>cts.find(c=>c.k===k);
-const addContact=p=>{if(!ctOf(p.k)){cts.push({k:p.k,nick:p.nick,name:p.name,c:p.c|0});saveCts()}};
+const addContact=p=>{
+  if(!ctOf(p.k)){
+    cts.push({k:p.k,nick:p.nick,name:p.name,c:p.c|0,uid:p.uid||''});
+    saveCts();
+  }
+};
 function badge(){
   const n=Object.values(unread).reduce((a,b)=>a+b,0);
   $('#btCts').dataset.n=n;document.title=(n?'('+n+') ':'')+'RadioChat';
@@ -547,10 +601,14 @@ function openChat(k){
   $('#av').replaceChildren(avatar(k==='room'?'#':nm,k==='room'?S.acc:c?c.c:0,''));
   redraw();B.classList.remove('cts','set');toEnd();
 }
-function openPeer(n){
+async function openPeer(n){
   const k=key(n);if(acc&&k===key(acc.nick))return;
-  if(!ctOf(k)){const p=peers[k];if(!p){sys('Ainda não vi @'+n+' por aqui.');return}addContact(p)}
-  openChat(k);
+  if(ctOf(k)){openChat(k);return}
+  if(peers[k]){addContact(peers[k]);openChat(k);return}
+  const res=await findProfile(n);
+  if(!res.ok){sys(res.msg);return}
+  addContact(res.profile);
+  openChat(res.profile.k);
 }
 function renderCts(){
   const f=document.createDocumentFragment();
@@ -591,29 +649,25 @@ $('#btSet').onclick=()=>B.classList.contains('set')?openChat(cur):B.classList.ad
 $('#setBack').onclick=()=>openChat(cur);
 $('#room').addEventListener('change',()=>{if(cur==='room')openChat('room');if(mqWant)mqOpen()});
 $('#cQ').onkeydown=e=>{if(e.key==='Enter')$('#cAdd').click()};
-$('#cAdd').onclick=()=>{
-  const err=$('#cErr');err.textContent='';
-  const q=$('#cQ').value.trim().replace(/^@/,'');if(!q)return;
-  const db=loadDb(),pool=new Map();
-  db.a.forEach(a=>pool.set(key(a.nick),{k:key(a.nick),nick:a.nick,name:a.name,c:a.c|0,id:a.id}));
-  Object.values(peers).forEach(p=>{if(!pool.has(p.k))pool.set(p.k,p)});
-  let r=[...pool.values()];const nq=norm(q);
-  if(/^\d{1,6}$/.test(q)){const id=q.padStart(6,'0');r=r.filter(x=>x.id===id)}
-  else{
-    let a=r.filter(x=>norm(x.nick)===nq);
-    if(!a.length)a=r.filter(x=>norm(x.name)===nq);
-    if(!a.length&&nq.length>1)a=r.filter(x=>norm(x.name).includes(nq)||norm(x.nick).includes(nq));
-    r=a;
+$('#cAdd').onclick=async()=>{
+  const err=$('#cErr'),btn=$('#cAdd');
+  err.textContent='';
+  const q=$('#cQ').value.trim().replace(/^@/,'');
+  if(!q)return;
+  btn.disabled=true;
+  try{
+    const res=await findProfile(q);
+    if(!res.ok){err.textContent=res.msg;return}
+    const p=res.profile;
+    if(p.k===key(acc.nick)){err.textContent='Esse é o seu próprio perfil.';return}
+    if(ctOf(p.k)){err.textContent='Essa pessoa já está nos seus contatos.';return}
+    addContact(p);
+    $('#cQ').value='';
+    renderCts();
+    say('#cErr','Contato @'+p.nick+' adicionado.',1);
+  }finally{
+    btn.disabled=false;
   }
-  if(r.length>1){err.textContent='Várias pessoas encontradas. Digite o apelido exato.';return}
-  let p=r[0];
-  if(!p){
-    if(!nickOk(q)){err.textContent='Não encontrei "'+q+'". Digite o apelido exato da pessoa.';return}
-    p={k:key(q),nick:q,name:q,c:0};
-  }
-  if(p.k===key(acc.nick)){err.textContent='Esse é o seu próprio perfil.';return}
-  if(ctOf(p.k)){err.textContent='Essa pessoa já está nos seus contatos.';return}
-  addContact(p);$('#cQ').value='';renderCts();
 };
 addEventListener('pagehide',()=>{clearTimeout(saveT);saveHist()});
 
