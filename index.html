@@ -21,7 +21,7 @@
     <p>Converse pela internet ou pelo ar. Quando a rede cai, o rádio leva sua mensagem.</p>
   </div>
   <div class="card">
-    <div class="tabs"><button id="tabNew" class="act">Criar conta</button><button id="tabIn">Entrar</button></div>
+    <div class="tabs"><button type="button" id="tabNew" class="act">Criar conta</button><button type="button" id="tabIn">Entrar</button></div>
     <div id="acList" class="accs" hidden></div>
     <div class="fld" id="fName"><label for="aName">Nome (único)</label><input id="aName" maxlength="30" autocomplete="name"><small id="hName"></small></div>
     <div class="fld"><label for="aNick">Apelido (único)</label><input id="aNick" maxlength="16" autocapitalize="none" autocomplete="username" placeholder="letras, números e _"><small id="hNick"></small></div>
@@ -30,34 +30,34 @@
     <div class="meter" id="aMeter" hidden><i></i></div>
     <div class="fld" id="fPass2"><label for="aPass2">Repita a senha</label><input id="aPass2" type="password" autocomplete="new-password"></div>
     <div class="err" id="aErr" role="alert"></div>
-    <button class="pri" id="aGo">Criar conta</button>
+    <button type="button" class="pri" id="aGo">Criar conta</button>
   </div>
 </main>
 <header>
   <div class="brand"><svg class="logo" viewBox="0 0 64 64" role="img" aria-label="RadioChat"><g fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"><path d="M20 24a12 12 0 0 0 0 16"/><path d="M44 24a12 12 0 0 1 0 16"/><path d="M13 18a22 22 0 0 0 0 28" opacity=".6"/><path d="M51 18a22 22 0 0 1 0 28" opacity=".6"/></g><circle cx="32" cy="32" r="5" fill="#fff"/></svg><b>RadioChat</b></div>
-  <div class="chips"><span class="chip" id="chNet"><span class="dot"></span>Internet</span><span class="chip" id="chRf"><span class="dot"></span><span id="rfLabel">Rádio</span></span></div>
-  <button class="icon" id="btSet" aria-label="Ajustes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></button>
+  <div class="chips"><span class="chip" id="chNet"><span class="dot"></span><span class="ch-txt">Internet</span></span><span class="chip" id="chRf"><span class="dot"></span><span id="rfLabel">Rádio</span></span></div>
+  <button type="button" class="icon" id="btSet" aria-label="Ajustes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></button>
 </header>
 <div id="bar">
-  <button class="icon" id="btCts" aria-label="Contatos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5M16 5a3.5 3.5 0 0 1 0 6.5M18.5 14.8c1.7.8 2.8 2.5 3.1 5.2"/></svg></button>
+  <button type="button" class="icon" id="btCts" data-n="0" aria-label="Contatos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5M16 5a3.5 3.5 0 0 1 0 6.5M18.5 14.8c1.7.8 2.8 2.5 3.1 5.2"/></svg></button>
   <span id="av"></span>
   <div class="tt"><b id="title"></b><small id="sub"></small></div>
 </div>
 <section id="ctScreen">
-  <div class="row top"><b>Contatos</b><button id="cBack">Voltar</button></div>
-  <div class="row"><input id="cQ" placeholder="Nome ou apelido" aria-label="Buscar pessoa"><button class="pri" id="cAdd">Adicionar</button></div>
+  <div class="row top"><b>Contatos</b><button type="button" id="cBack">Voltar</button></div>
+  <div class="row"><input id="cQ" placeholder="Nome ou apelido" aria-label="Buscar pessoa"><button type="button" class="pri" id="cAdd">Adicionar</button></div>
   <div class="err" id="cErr" role="alert"></div>
   <div id="peerBox" hidden><h3>Nesta sala</h3><div id="peerList" class="lst"></div></div>
   <h3>Meus contatos</h3>
   <div id="ctList" class="lst"></div>
 </section>
 <section id="panel">
-  <div class="row top"><b>Ajustes</b><button id="setBack">Fechar</button></div>
+  <div class="row top"><b>Ajustes</b><button type="button" id="setBack">Fechar</button></div>
   <div class="sec">
     <h2>Aparência</h2>
-    <div class="fld">Tema<div class="seg" id="sTheme"><button data-v="auto">Automático</button><button data-v="light">Claro</button><button data-v="dark">Escuro</button></div></div>
+    <div class="fld">Tema<div class="seg" id="sTheme"><button type="button" data-v="auto">Automático</button><button type="button" data-v="light">Claro</button><button type="button" data-v="dark">Escuro</button></div></div>
     <div class="fld">Cor do app<div class="pal" id="sPal"></div></div>
-    <div class="fld">Tamanho do texto<div class="seg" id="sFs"><button data-v="0">Pequeno</button><button data-v="1">Médio</button><button data-v="2">Grande</button></div></div>
+    <div class="fld">Tamanho do texto<div class="seg" id="sFs"><button type="button" data-v="0">Pequeno</button><button type="button" data-v="1">Médio</button><button type="button" data-v="2">Grande</button></div></div>
   </div>
   <div class="sec">
     <h2>Avisos</h2>
@@ -75,10 +75,10 @@
     <h2>Rádio</h2>
     <p>Ligue o módulo LoRa por USB. Padrão: 915,0 MHz. Quem quiser conversar precisa estar na mesma frequência.</p>
     <div class="fld"><label for="freq">Frequência (MHz, de 915 a 928)</label><input id="freq" type="number" min="915" max="928" step="0.1" value="915.0" inputmode="decimal"></div>
-    <div class="row"><button class="pri" id="fSet">Aplicar</button><button id="fReset">Voltar ao padrão</button></div>
+    <div class="row"><button type="button" class="pri" id="fSet">Aplicar</button><button type="button" id="fReset">Voltar ao padrão</button></div>
     <div id="fErr" role="status"></div>
-    <div class="fld"><label for="baud">Velocidade da antena (baud)</label><input id="baud" type="number" value="115200"></div>
-    <button id="btRf">Conectar rádio (USB)</button>
+    <div class="fld"><label for="baud">Velocidade da antena (baud)</label><input id="baud" type="number" inputmode="numeric" value="115200"></div>
+    <button type="button" id="btRf">Conectar rádio (USB)</button>
   </div>
   <div class="sec">
     <h2>Meu perfil</h2>
@@ -89,24 +89,24 @@
     <div class="fld"><label for="pNew">Nova senha (opcional)</label><input id="pNew" type="password" autocomplete="new-password"></div>
     <div class="fld"><label for="pCur">Senha atual (para confirmar)</label><input id="pCur" type="password" autocomplete="current-password"></div>
     <div id="pErr" role="alert"></div>
-    <div class="row"><button class="pri" id="pSave">Salvar perfil</button><button id="pOut">Sair da conta</button></div>
+    <div class="row"><button type="button" class="pri" id="pSave">Salvar perfil</button><button type="button" id="pOut">Sair da conta</button></div>
   </div>
   <div class="sec">
     <h2>Dados</h2>
-    <button id="dClr">Apagar conversas deste aparelho</button>
-    <button id="dDel" class="dng">Excluir minha conta</button>
+    <button type="button" id="dClr">Apagar conversas deste aparelho</button>
+    <button type="button" id="dDel" class="dng">Excluir minha conta</button>
     <div id="dErr" role="alert"></div>
   </div>
 </section>
-<div id="log"></div>
+<div id="log" role="log" aria-live="polite"></div>
 <form id="f">
   <div id="rep" hidden><div class="rt"><b id="repW"></b><span id="repT"></span></div><button type="button" id="repX" aria-label="Cancelar resposta">✕</button></div>
   <div id="sug" hidden></div>
   <div id="emo" hidden></div>
-  <div class="inp"><button type="button" class="icon emb" id="btEmo" aria-label="Emojis">😊</button><input id="txt" autocomplete="off" maxlength="500" enterkeyhint="send" placeholder="Digite uma mensagem" aria-label="Mensagem"><button class="pri send" aria-label="Enviar"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3.4 20.4 21 12 3.4 3.6 3.3 10l12.6 2-12.6 2z"/></svg></button></div>
+  <div class="inp"><button type="button" class="icon emb" id="btEmo" aria-label="Emojis">😊</button><input id="txt" autocomplete="off" maxlength="500" enterkeyhint="send" placeholder="Digite uma mensagem" aria-label="Mensagem"><button type="submit" class="pri send" aria-label="Enviar"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3.4 20.4 21 12 3.4 3.6 3.3 10l12.6 2-12.6 2z"/></svg></button></div>
   <small id="cnt" hidden></small>
 </form>
-<div id="menu" hidden><div class="sheet" id="sheet"></div></div>
+<div id="menu" hidden><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
 </div>
 <script src="app.js"></script>
 </body>
