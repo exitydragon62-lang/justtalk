@@ -378,4 +378,227 @@ async function hashPw(pw,salt,v){
 }
 async function setPw(a,pw){a.v=2;a.salt=rnd(16);a.hash=await hashPw(pw,a.salt,2)}
 const checkPw=async(a,pw)=>a.hash===await hashPw(pw,a.salt,a.v);
-const n
+const nickOk=n=>/^[a-z0-9_]{3,16}$/i.test(n);
+const taken=(db,o,skip)=>db.a.some(a=>a.id!==skip&&((o.name&&norm(a.name)===norm(o.name))||(o.nick&&norm(a.nick)===norm(o.nick))));
+const hint=(id,t,ok)=>{const h=$(id);h.textContent=t;h.className=t?(ok?'ok':'no'):''};
+function live(){
+  if(amode!=='new')return;
+  const db=loadDb(),n=$('#aName').value.trim(),k=$('#aNick').value.trim();
+  if(n){const t=taken(db,{name:n});hint('#hName',t?'Esse nome já está em uso.':'Nome livre ✓',!t)}else hint('#hName','');
+  if(k){const o=nickOk(k),t=taken(db,{nick:k});hint('#hNick',!o?'3 a 16 letras, números ou _':t?'Esse apelido já está em uso.':'Apelido livre ✓',o&&!t)}else hint('#hNick','');
+}
+function meter(){
+  const p=$('#aPass').value,m=$('#aMeter');m.hidden=amode!=='new'||!p;
+  let s=0;if(p.length>=6)s++;if(p.length>=10)s++;if(/[a-z]/.test(p)&&/[A-Z]/.test(p))s++;if(/\d/.test(p)&&(/[^\w\s]|_/.test(p)||p.length>=8))s++;
+  const i=m.firstElementChild;i.style.width=s*25+'%';i.style.background=s<3?(s<2?'var(--bad)':'var(--rf)'):'var(--ok)';
+}
+$('#aName').oninput=$('#aNick').oninput=live;$('#aPass').oninput=meter;
+$('#aEye').onclick=()=>{const h=$('#aPass').type==='password';$('#aPass').type=$('#aPass2').type=h?'text':'password';$('#aEye').textContent=h?'Ocultar':'Mostrar'};
+function renderAccs(){
+  const db=loadDb(),box=$('#acList');
+  box.replaceChildren(...db.a.map(a=>{
+    const b=el('button');b.type='button';b.append(avatar(a.name,a.c,''),el('span','',a.nick));
+    b.onclick=()=>{$('#aNick').value=a.nick;$('#aPass').focus()};return b;
+  }));
+  box.hidden=amode!=='in'||!db.a.length;
+}
+function setMode(m){
+  amode=m;
+  $('#tabNew').classList.toggle('act',m==='new');$('#tabIn').classList.toggle('act',m==='in');
+  for(const id of['#fName','#fPal','#fPass2'])$(id).hidden=m!=='new';
+  $('#aGo').textContent=m==='new'?'Criar conta':'Entrar';$('#aErr').textContent='';
+  hint('#hName','');hint('#hNick','');renderAccs();meter();live();
+}
+$('#tabNew').onclick=()=>setMode('new');$('#tabIn').onclick=()=>setMode('in');
+for(const id of['aName','aNick','aPass','aPass2'])$('#'+id).onkeydown=e=>{if(e.key==='Enter')$('#aGo').click()};
+
+function fillProfile(){
+  $('#pId').textContent='Conta nº '+acc.id;
+  $('#pReg').textContent=acc.reg?'✓ Nome e apelido reservados online':acc.conflict?'⚠ Nome ou apelido em conflito: troque':'Só neste aparelho (sem internet para reservar)';
+  $('#pAv').replaceChildren(avatar(acc.name,acc.c,'big'));
+  $('#pName').value=acc.name;$('#pNick').value=acc.nick;pC=acc.c;$('#pPal').mark();
+  $('#pNew').value=$('#pCur').value='';for(const i of['#pErr','#dErr'])$(i).textContent='';
+}
+function enter(a){
+  a.uid=a.uid||rnd(8);a.c=a.c|0;saveAcc(a);
+  acc=a;ls.s('rc_s',a.id);B.classList.add('in');fillProfile();
+  cts=ls.g('rc_c_'+a.id,[]).filter(c=>c.k);hist=ls.g('rc_h_'+a.id,{});unread={};
+  for(const k in peers)delete peers[k];
+  (hist.room||[]).forEach(x=>{const f=x.m&&x.m.f;if(!x.me&&f)peers[key(f)]={k:key(f),nick:f,name:x.m.n||f,c:x.m.c|0}});
+  openChat('room');
+  sys('Olá, '+a.name+'! Conectando à internet e ao rádio...');
+  mqTry=0;mqOpen();rfAuto();
+  if(!a.reg)regSync(a);
+}
+$('#aGo').onclick=async()=>{
+  const err=$('#aErr'),btn=$('#aGo');err.textContent='';
+  const nick=$('#aNick').value.trim(),pw=$('#aPass').value,db=loadDb();
+  if(!nickOk(nick)){err.textContent='Apelido: 3 a 16 letras, números ou _.';return}
+  if(!window.crypto||!crypto.subtle){err.textContent='Abra o app em HTTPS ou como arquivo local.';return}
+  btn.disabled=true;
+  try{
+    if(amode==='new'){
+      const name=$('#aName').value.trim().replace(/\s+/g,' ');
+      if(name.length<2){err.textContent='Digite seu nome.';return}
+      if(pw.length<6){err.textContent='A senha precisa ter 6 caracteres ou mais.';return}
+      if(pw!==$('#aPass2').value){err.textContent='As senhas não conferem.';return}
+      if(taken(db,{name})){err.textContent='Já existe alguém com esse nome. Escolha outro.';return}
+      if(taken(db,{nick})){err.textContent='Esse apelido já existe. Escolha outro.';return}
+      btn.textContent='Verificando...';
+      const a={id:String(db.n++).padStart(6,'0'),name,nick,uid:rnd(8),c:aC},r=await regCheck(name,nick,a.uid);
+      if(r&&r.name){err.textContent='Esse nome já está em uso por outra pessoa. Escolha outro.';return}
+      if(r&&r.nick){err.textContent='Esse apelido já está em uso por outra pessoa. Escolha outro.';return}
+      await setPw(a,pw);a.reg=r?!!await regPut(a):false;db.a.push(a);
+      if(!saveDb(db)){err.textContent='Não foi possível salvar a conta neste navegador.';return}
+      enter(a);
+    }else{
+      const a=db.a.find(x=>norm(x.nick)===norm(nick));
+      if(!a||!await checkPw(a,pw)){err.textContent='Apelido ou senha incorretos.';return}
+      if(!a.v){await setPw(a,pw);saveDb(db)}
+      enter(a);
+    }
+    $('#aPass').value=$('#aPass2').value='';
+  }finally{btn.disabled=false;btn.textContent=amode==='new'?'Criar conta':'Entrar'}
+};
+$('#pSave').onclick=async()=>{
+  const btn=$('#pSave');say('#pErr','');
+  const name=$('#pName').value.trim().replace(/\s+/g,' '),nick=$('#pNick').value.trim(),np=$('#pNew').value;
+  const db=loadDb(),a=db.a.find(x=>x.id===acc.id);
+  if(!a||!await checkPw(a,$('#pCur').value))return say('#pErr','Senha atual incorreta.');
+  if(name.length<2)return say('#pErr','Digite seu nome.');
+  if(!nickOk(nick))return say('#pErr','Apelido: 3 a 16 letras, números ou _.');
+  if(taken(db,{name,nick},a.id))return say('#pErr','Já existe alguém com esse nome ou apelido neste aparelho.');
+  if(np&&np.length<6)return say('#pErr','A nova senha precisa ter 6 caracteres ou mais.');
+  btn.disabled=true;
+  try{
+    const old={name:a.name,nick:a.nick},changed=norm(name)!==norm(old.name)||norm(nick)!==norm(old.nick);
+    let r=null;
+    if(changed){r=await regCheck(name,nick,a.uid);if(r&&(r.name||r.nick))return say('#pErr','Esse nome ou apelido já está em uso por outra pessoa.')}
+    const cur0=$('#pCur').value;
+    a.name=name;a.nick=nick;a.c=pC;await setPw(a,np||cur0);
+    if(changed){a.reg=r?!!await regPut(a,a.reg?old:null):false;a.conflict=false}
+    if(!saveDb(db))return say('#pErr','Não foi possível salvar.');
+    acc=a;fillProfile();if(changed&&mqWant)mqOpen();
+    say('#pErr','Perfil salvo ✓',1);
+  }finally{btn.disabled=false}
+};
+async function logout(){
+  clearTimeout(saveT);saveHist();ls.r('rc_s');mqStop();
+  if(port)await rfStop();
+  acc=null;cts=[];hist={};unread={};clearReply();badge();log.replaceChildren();$('#rcErr').hidden=true;
+  B.classList.remove('in','cts','set');setMode('in');
+}
+$('#pOut').onclick=logout;
+function arm(b,txt,fn){
+  if(!b.dataset.ok){b.dataset.ok=1;const o=b.textContent;b.textContent=txt;setTimeout(()=>{delete b.dataset.ok;b.textContent=o},4000);return}
+  delete b.dataset.ok;fn();
+}
+$('#dClr').onclick=e=>arm(e.target,'Toque de novo para apagar',()=>{
+  hist={};unread={};saveHist();badge();redraw();e.target.textContent='Apagar conversas deste aparelho';say('#dErr','Conversas apagadas ✓',1);
+});
+$('#dDel').onclick=async e=>{
+  const b=e.target,db=loadDb(),a=db.a.find(x=>x.id===acc.id);
+  if(!a||!await checkPw(a,$('#pCur').value))return say('#dErr','Digite a senha atual em "Meu perfil" para excluir.');
+  arm(b,'Toque de novo para EXCLUIR',async()=>{
+    if(a.reg)await mqOnce([],regKeys(a).map(t=>({t,p:''})),0);
+    db.a=db.a.filter(x=>x.id!==a.id);saveDb(db);ls.r('rc_c_'+a.id);ls.r('rc_h_'+a.id);
+    b.textContent='Excluir minha conta';await logout();
+  });
+};
+
+/* ---------- contatos e conversas ---------- */
+const saveCts=()=>acc&&ls.s('rc_c_'+acc.id,cts);
+const saveHist=()=>acc&&ls.s('rc_h_'+acc.id,hist);
+const ctOf=k=>cts.find(c=>c.k===k);
+const addContact=p=>{if(!ctOf(p.k)){cts.push({k:p.k,nick:p.nick,name:p.name,c:p.c|0});saveCts()}};
+function badge(){
+  const n=Object.values(unread).reduce((a,b)=>a+b,0);
+  $('#btCts').dataset.n=n;document.title=(n?'('+n+') ':'')+'RadioChat';
+}
+function openChat(k){
+  cur=k;unread[k]=0;badge();clearReply();
+  const c=ctOf(k),nm=k==='room'?'Sala '+room():c?c.name:'@'+k;
+  $('#title').textContent=nm;
+  $('#sub').textContent=k==='room'?'Conversa em grupo':'@'+(c?c.nick:k);
+  $('#av').replaceChildren(avatar(k==='room'?'#':nm,k==='room'?S.acc:c?c.c:0,''));
+  redraw();B.classList.remove('cts','set');toEnd();
+}
+function openPeer(n){
+  const k=key(n);if(acc&&k===key(acc.nick))return;
+  if(!ctOf(k)){const p=peers[k];if(!p){sys('Ainda não vi @'+n+' por aqui.');return}addContact(p)}
+  openChat(k);
+}
+function renderCts(){
+  const f=document.createDocumentFragment();
+  const list=[...cts].sort((a,b)=>(b.fav|0)-(a.fav|0)||norm(a.name).localeCompare(norm(b.name)));
+  [{k:'room',t:'Sala '+room(),s:'Conversa em grupo',c:S.acc}].concat(list.map(c=>({k:c.k,t:c.name,s:'@'+c.nick,c:c.c,ct:c}))).forEach(x=>{
+    const d=el('div','ct'),b=el('button','ctb'),tx=el('span','cttx');
+    tx.append(el('span','ctt',x.t),el('span','ctsub',x.s));
+    b.append(avatar(x.k==='room'?'#':x.t,x.c,''),tx);
+    if(unread[x.k])b.append(el('span','bdg',unread[x.k]));
+    b.onclick=()=>openChat(x.k);d.append(b);
+    if(x.ct){
+      const fv=el('button','mini'+(x.ct.fav?' fav':''),x.ct.fav?'★':'☆');fv.setAttribute('aria-label','Favorito');
+      fv.onclick=()=>{x.ct.fav=!x.ct.fav;saveCts();renderCts()};
+      const rm=el('button','mini','✕');rm.setAttribute('aria-label','Remover');
+      rm.onclick=()=>{
+        if(!rm.dataset.ok){rm.dataset.ok=1;rm.textContent='?';return}
+        cts=cts.filter(c=>c.k!==x.k);delete hist[x.k];delete unread[x.k];saveCts();saveHist();badge();
+        if(cur===x.k)cur='room';renderCts();
+      };
+      d.append(fv,rm);
+    }
+    f.append(d);
+  });
+  $('#ctList').replaceChildren(f);
+  const ps=Object.values(peers).filter(p=>!ctOf(p.k)&&p.k!==key(acc.nick)).slice(0,12),pf=document.createDocumentFragment();
+  ps.forEach(p=>{
+    const d=el('div','ct'),b=el('button','ctb'),tx=el('span','cttx');
+    tx.append(el('span','ctt',p.name),el('span','ctsub','@'+p.nick));
+    b.append(avatar(p.name,p.c,''),tx);b.onclick=()=>{addContact(p);openChat(p.k)};
+    const ad=el('button','mini','+');ad.setAttribute('aria-label','Adicionar');ad.onclick=()=>{addContact(p);renderCts()};
+    d.append(b,ad);pf.append(d);
+  });
+  $('#peerList').replaceChildren(pf);$('#peerBox').hidden=!ps.length;
+}
+$('#btCts').onclick=()=>{renderCts();$('#cErr').textContent='';B.classList.remove('set');B.classList.add('cts')};
+$('#cBack').onclick=()=>openChat(cur);
+$('#btSet').onclick=()=>B.classList.contains('set')?openChat(cur):B.classList.add('set');
+$('#setBack').onclick=()=>openChat(cur);
+$('#room').addEventListener('change',()=>{if(cur==='room')openChat('room');if(mqWant)mqOpen()});
+$('#cQ').onkeydown=e=>{if(e.key==='Enter')$('#cAdd').click()};
+$('#cAdd').onclick=()=>{
+  const err=$('#cErr');err.textContent='';
+  const q=$('#cQ').value.trim().replace(/^@/,'');if(!q)return;
+  const db=loadDb(),pool=new Map();
+  db.a.forEach(a=>pool.set(key(a.nick),{k:key(a.nick),nick:a.nick,name:a.name,c:a.c|0,id:a.id}));
+  Object.values(peers).forEach(p=>{if(!pool.has(p.k))pool.set(p.k,p)});
+  let r=[...pool.values()];const nq=norm(q);
+  if(/^\d{1,6}$/.test(q)){const id=q.padStart(6,'0');r=r.filter(x=>x.id===id)}
+  else{
+    let a=r.filter(x=>norm(x.nick)===nq);
+    if(!a.length)a=r.filter(x=>norm(x.name)===nq);
+    if(!a.length&&nq.length>1)a=r.filter(x=>norm(x.name).includes(nq)||norm(x.nick).includes(nq));
+    r=a;
+  }
+  if(r.length>1){err.textContent='Várias pessoas encontradas. Digite o apelido exato.';return}
+  let p=r[0];
+  if(!p){
+    if(!nickOk(q)){err.textContent='Não encontrei "'+q+'". Digite o apelido exato da pessoa.';return}
+    p={k:key(q),nick:q,name:q,c:0};
+  }
+  if(p.k===key(acc.nick)){err.textContent='Esse é o seu próprio perfil.';return}
+  if(ctOf(p.k)){err.textContent='Essa pessoa já está nos seus contatos.';return}
+  addContact(p);$('#cQ').value='';renderCts();
+};
+addEventListener('pagehide',()=>{clearTimeout(saveT);saveHist()});
+
+/* ---------- início ---------- */
+if(!window.crypto||!crypto.subtle)warn('Este site não está em HTTPS. Sem HTTPS não dá para criar conta nem entrar.');
+else if(!ls.s('rc_t',1))warn('O navegador bloqueou o armazenamento. Se o app está dentro de outra página, abra o endereço dele direto.');
+else ls.r('rc_t');
+applyUI();
+(()=>{
+  const db=loadDb(),a=db.a.find(x=>x.id===ls.g('rc_s',null));
+  if(a)enter(a);else setMode(db.a.length?'in':'new');
+})();
