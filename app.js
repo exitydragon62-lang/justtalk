@@ -19,10 +19,25 @@ let port=null,writer=null,rd=null,loop=null,rfOk=false;
 const saveS=()=>ls.s('rc_set',S);
 const room=()=>$('#room').value.trim().slice(0,30)||'geral';
 const near=()=>log.scrollHeight-log.scrollTop-log.clientHeight<80;
-const toEnd=()=>{log.scrollTop=log.scrollHeight};
+const toEnd=()=>{requestAnimationFrame(()=>{log.scrollTop=log.scrollHeight})};
 const say=(id,t,ok)=>{const e=$(id);e.className=ok?'okm':'no';e.textContent=t};
 const chip=(id,on)=>{$(id).classList.toggle('on',on);cnt()};
 const warn=t=>{const b=$('#rcErr');b.hidden=false;b.textContent=t};
+
+/* ---------- viewport (teclado mobile e telas variadas) ---------- */
+function syncViewport(){
+  const vv=window.visualViewport;
+  const h=vv?Math.round(vv.height):window.innerHeight;
+  if(h>0)R.style.setProperty('--vh',h+'px');
+  if(!B.classList.contains('in')||B.classList.contains('cts')||B.classList.contains('set'))return;
+  if(document.activeElement===$('#txt')||near())toEnd();
+}
+if(window.visualViewport){
+  window.visualViewport.addEventListener('resize',syncViewport);
+  window.visualViewport.addEventListener('scroll',syncViewport);
+}
+addEventListener('resize',syncViewport);
+syncViewport();
 
 for(const [id,k] of [['room','rc_room'],['baud','rc_baud']]){
   const e=$('#'+id),v=ls.g(k,null);if(v!=null)e.value=v;e.addEventListener('change',()=>ls.s(k,e.value));
@@ -104,9 +119,10 @@ function redraw(){
   (hist[cur]||[]).forEach(x=>{if(cur!=='room'||x.m.r===room())addBubble(x,f)});
   log.replaceChildren(f);toEnd();
 }
+function closeMenu(){$('#menu').hidden=true}
 function openMenu(x,row){
   const sh=$('#sheet');sh.replaceChildren(el('div','pv',(x.me?'Você':x.m.n)+': '+x.m.t.slice(0,90)));
-  const add=(t,fn,c)=>{const b=el('button',c||'',t);b.onclick=()=>{$('#menu').hidden=true;fn()};sh.append(b)};
+  const add=(t,fn,c)=>{const b=el('button',c||'',t);b.type='button';b.onclick=()=>{closeMenu();fn()};sh.append(b)};
   add('Responder',()=>setReply(x));
   add('Copiar texto',()=>navigator.clipboard?.writeText(x.m.t).catch(()=>{}));
   if(!x.me)add('Mencionar @'+x.m.f,()=>ins('@'+x.m.f+' '));
@@ -114,7 +130,13 @@ function openMenu(x,row){
   add('Cancelar',()=>{});
   $('#menu').hidden=false;
 }
-$('#menu').onclick=e=>{if(e.target.id==='menu')e.currentTarget.hidden=true};
+$('#menu').onclick=e=>{if(e.target.id==='menu')closeMenu()};
+addEventListener('keydown',e=>{
+  if(e.key!=='Escape')return;
+  if(!$('#menu').hidden){closeMenu();return}
+  if(!$('#emo').hidden){$('#emo').hidden=true;return}
+  if(B.classList.contains('set')||B.classList.contains('cts'))openChat(cur);
+});
 function setReply(x){
   reply={f:x.me?acc.nick:x.m.f,t:x.m.t};
   $('#repW').textContent='Respondendo a @'+reply.f;$('#repT').textContent=reply.t;
@@ -129,7 +151,8 @@ function ins(s){
   t.value=t.value.slice(0,a)+s+t.value.slice(b);t.focus();t.selectionStart=t.selectionEnd=a+s.length;cnt();
 }
 EMO.forEach(e=>{const b=el('button','',e);b.type='button';b.onclick=()=>ins(e);$('#emo').append(b)});
-$('#btEmo').onclick=()=>{$('#emo').hidden=!$('#emo').hidden};
+$('#btEmo').onclick=()=>{$('#emo').hidden=!$('#emo').hidden;if(!$('#emo').hidden)toEnd()};
+$('#txt').addEventListener('focus',()=>{if(!$('#emo').hidden)$('#emo').hidden=true;toEnd()});
 function suggest(){
   const t=$('#txt'),pre=t.value.slice(0,t.selectionStart),m=/@([a-z0-9_]*)$/i.exec(pre),box=$('#sug');
   if(!m||!acc){box.hidden=true;return}
@@ -316,6 +339,7 @@ async function rfOpen(p){
   sys('Rádio conectado em '+freq().toFixed(1)+' MHz.');loop=readLoop(p);await rfCfg();
 }
 $('#btRf').onclick=async()=>{
+  if(!('serial' in navigator)){say('#fErr','Web Serial não disponível neste navegador/dispositivo.');return}
   try{if(port)await rfStop();await rfOpen(await navigator.serial.requestPort())}
   catch(e){if(e.name!=='NotFoundError')say('#fErr','Rádio não conectado: '+e.message)}
 };
@@ -352,7 +376,7 @@ async function sendRf(m){
   if(l.length>230){sys('Mensagem longa demais para o rádio (limite de ~230 bytes no total).');return false}
   try{await writer.write(l);return true}catch(e){sys('Falha ao enviar pelo rádio.');return false}
 }
-if(!('serial' in navigator)){const b=$('#btRf');b.disabled=true;b.textContent='Rádio indisponível neste navegador (use Chrome ou Edge)'}
+if(!('serial' in navigator)){const b=$('#btRf');b.disabled=true;b.textContent='Rádio USB indisponível neste aparelho/navegador'}
 else navigator.serial.addEventListener('connect',()=>{if(acc&&!port)rfAuto()});
 
 /* ---------- envio ---------- */
@@ -364,7 +388,7 @@ $('#f').onsubmit=async e=>{
   else if(rfOk&&await sendRf(m))via='rf';
   if(!via){if(!mqOk&&!rfOk)sys('Sem internet e sem rádio. Conecte a antena em Ajustes.');return}
   seen.add(m.i);addMsg(cur,m,true,via);
-  $('#txt').value='';$('#sug').hidden=true;$('#emo').hidden=true;clearReply();
+  $('#txt').value='';$('#sug').hidden=true;$('#emo').hidden=true;clearReply();toEnd();
 };
 
 /* ---------- contas ---------- */
@@ -538,9 +562,9 @@ function renderCts(){
     if(unread[x.k])b.append(el('span','bdg',unread[x.k]));
     b.onclick=()=>openChat(x.k);d.append(b);
     if(x.ct){
-      const fv=el('button','mini'+(x.ct.fav?' fav':''),x.ct.fav?'★':'☆');fv.setAttribute('aria-label','Favorito');
+      const fv=el('button','mini'+(x.ct.fav?' fav':''),x.ct.fav?'★':'☆');fv.type='button';fv.setAttribute('aria-label','Favorito');
       fv.onclick=()=>{x.ct.fav=!x.ct.fav;saveCts();renderCts()};
-      const rm=el('button','mini','✕');rm.setAttribute('aria-label','Remover');
+      const rm=el('button','mini','✕');rm.type='button';rm.setAttribute('aria-label','Remover');
       rm.onclick=()=>{
         if(!rm.dataset.ok){rm.dataset.ok=1;rm.textContent='?';return}
         cts=cts.filter(c=>c.k!==x.k);delete hist[x.k];delete unread[x.k];saveCts();saveHist();badge();
@@ -556,7 +580,7 @@ function renderCts(){
     const d=el('div','ct'),b=el('button','ctb'),tx=el('span','cttx');
     tx.append(el('span','ctt',p.name),el('span','ctsub','@'+p.nick));
     b.append(avatar(p.name,p.c,''),tx);b.onclick=()=>{addContact(p);openChat(p.k)};
-    const ad=el('button','mini','+');ad.setAttribute('aria-label','Adicionar');ad.onclick=()=>{addContact(p);renderCts()};
+    const ad=el('button','mini','+');ad.type='button';ad.setAttribute('aria-label','Adicionar');ad.onclick=()=>{addContact(p);renderCts()};
     d.append(b,ad);pf.append(d);
   });
   $('#peerList').replaceChildren(pf);$('#peerBox').hidden=!ps.length;
@@ -594,11 +618,9 @@ $('#cAdd').onclick=()=>{
 addEventListener('pagehide',()=>{clearTimeout(saveT);saveHist()});
 
 /* ---------- início ---------- */
-if(!window.crypto||!crypto.subtle)warn('Este site não está em HTTPS. Sem HTTPS não dá para criar conta nem entrar.');
-else if(!ls.s('rc_t',1))warn('O navegador bloqueou o armazenamento. Se o app está dentro de outra página, abra o endereço dele direto.');
-else ls.r('rc_t');
-applyUI();
-(()=>{
-  const db=loadDb(),a=db.a.find(x=>x.id===ls.g('rc_s',null));
-  if(a)enter(a);else setMode(db.a.length?'in':'new');
-})();
+if(!window.crypto||!crypto.subtle)warn('Este site não está em HTTPS. Sem HTTPS não dá para criar contas com segurança.');
+applyUI();setMode('in');
+{
+  const sid=ls.g('rc_s',null),db=loadDb(),a=sid&&db.a.find(x=>x.id===sid);
+  if(a)enter(a);
+}
